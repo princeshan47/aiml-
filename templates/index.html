@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Game Sales Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            display: flex;
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: 250px;
+            background-color: #2c3e50;
+            color: white;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            text-align: center;
+            border-bottom: 1px solid #455a64;
+            padding-bottom: 10px;
+        }
+
+        .sidebar button {
+            background-color: #34495e;
+            color: white;
+            border: none;
+            padding: 12px 15px;
+            text-align: left;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background 0.3s;
+            font-size: 0.9rem;
+        }
+
+        .sidebar button:hover {
+            background-color: #1abc9c;
+        }
+
+        .sidebar .action-btn {
+            background-color: #1abc9c;
+            margin-top: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .sidebar .action-btn:hover {
+            background-color: #16a085;
+        }
+
+        /* Main Content Styling */
+        .main-content {
+            margin-left: 290px; /* Sidebar width + gap */
+            padding: 20px;
+            width: calc(100% - 330px);
+        }
+
+        .header-section {
+            text-align: center;
+            margin-bottom: 30px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        /* Chart Grid Styling */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            height: 350px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-container h3 {
+            margin-top: 0;
+            font-size: 1rem;
+            color: #555;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        canvas {
+            flex-grow: 1;
+            max-height: 280px;
+        }
+
+        /* Data Table Styling */
+        .table-container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-top: 30px;
+            overflow-x: auto;
+        }
+
+        .table-container h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th, td {
+            border: 1px solid #eee;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+
+        td input {
+            width: 100%;
+            border: none;
+            padding: 5px;
+            box-sizing: border-box;
+            background: transparent;
+        }
+
+        td input:focus {
+            outline: 2px solid #1abc9c;
+            background: #fff;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Chart Topics</h2>
+        <button onclick="scrollToChart('salesByGameChart')">Sales by Game</button>
+        <button onclick="scrollToChart('salesByPlatformChart')">Sales by Platform</button>
+        <button onclick="scrollToChart('salesByGenreChart')">Sales by Genre</button>
+        <button onclick="scrollToChart('monthlySalesChart')">Monthly Sales</button>
+        <button onclick="scrollToChart('datasetTable')">Dataset Table</button>
+        
+        <button class="action-btn" onclick="saveToServer()">Save Changes to Server</button>
+        <button class="action-btn" onclick="loadInitialData()" style="background-color: #34495e; margin-top: 5px;">Refresh from Excel</button>
+        <button class="action-btn" onclick="exportToExcel()" style="background-color: #34495e; margin-top: 5px;">Download as Excel</button>
+    </div>
+
+    <div class="main-content">
+        <div class="header-section">
+            <h1>Video Game Sales Dashboard</h1>
+            <p>India Data (2024-2025)</p>
+            <p><small>Changes in the table below will update the charts automatically.</small></p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <p><b>Total Sales</b></p>
+                <p id="totalSales">₹0</p>
+            </div>
+            <div class="stat-card">
+                <p><b>Top Selling Game</b></p>
+                <p id="topGame">-</p>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-container" id="container-game">
+                <h3>Sales by Game</h3>
+                <canvas id="salesByGameChart"></canvas>
+            </div>
+
+            <div class="chart-container" id="container-platform">
+                <h3>Sales by Platform</h3>
+                <canvas id="salesByPlatformChart"></canvas>
+            </div>
+
+            <div class="chart-container" id="container-genre">
+                <h3>Sales by Genre</h3>
+                <canvas id="salesByGenreChart"></canvas>
+            </div>
+
+            <div class="chart-container" id="container-monthly">
+                <h3>Monthly Sales</h3>
+                <canvas id="monthlySalesChart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-container" id="datasetTable">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3>Live Dataset (Editable)</h3>
+                <div style="display: flex; gap: 10px;">
+                    <button class="action-btn" onclick="saveToServer()" style="margin: 0; padding: 8px 15px; font-size: 0.8rem; background-color: #27ae60;">Save Changes</button>
+                </div>
+            </div>
+            <table id="dataTable">
+                <thead>
+                    <tr id="tableHeader"></tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <br>
+        <center>
+            <p><i>Data loaded from video_game_sales_processed.xlsx.</i></p>
+        </center>
+    </div>
+
+    <script>
+        let excelData = [];
+        let charts = {};
+
+        // 1. Initial Load of Excel File from Backend
+        async function loadInitialData() {
+            try {
+                console.log("Fetching data from backend API...");
+                const response = await fetch('/api/data');
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `Server responded with status ${response.status}`);
+                }
+                
+                excelData = await response.json();
+                console.log("Data loaded from backend:", excelData);
+                
+                if (!excelData || excelData.length === 0) {
+                    console.warn("Backend returned no data. The table will be empty.");
+                    document.getElementById('tableBody').innerHTML = '';
+                    document.getElementById('tableHeader').innerHTML = '';
+                    return;
+                }
+                
+                renderTable();
+                updateDashboard();
+            } catch (error) {
+                console.error("Fatal error loading data from backend:", error);
+                alert("Could not load data from the server. Please ensure the backend is running and the Excel file exists. Error: " + error.message);
+            }
+        }
+
+        // 2. Render the editable table
+        function renderTable() {
+            if (excelData.length === 0) return;
+            
+            const headers = Object.keys(excelData[0]);
+            const headerRow = document.getElementById('tableHeader');
+            const tableBody = document.getElementById('tableBody');
+            
+            headerRow.innerHTML = headers.map(h => `<th>${h}</th>`).join('');
+            
+            tableBody.innerHTML = excelData.map((row, rowIndex) => {
+                return `<tr>${headers.map(h => `
+                    <td><input type="text" value="${row[h] !== undefined ? row[h] : ''}" onchange="updateCellValue(${rowIndex}, '${h}', this.value)"></td>
+                `).join('')}</tr>`;
+            }).join('');
+        }
+
+        // 3. Update data when table cell changes
+        function updateCellValue(rowIndex, field, value) {
+            const lowerField = field.toLowerCase();
+            if (lowerField.includes('sales') || lowerField.includes('rating') || lowerField.includes('year')) {
+                excelData[rowIndex][field] = parseFloat(value) || 0;
+            } else {
+                excelData[rowIndex][field] = value;
+            }
+            updateDashboard();
+        }
+
+        // 4. Update Charts and Stats
+        function updateDashboard() {
+            console.log("Updating dashboard with data:", excelData);
+            const salesByGame = {};
+            const salesByPlatform = {};
+            const salesByGenre = {};
+            const monthlySales = {};
+            let totalSales = 0;
+            let maxSales = -1;
+            let topGame = '-';
+
+            if (!excelData || excelData.length === 0) {
+                console.warn("No data available to update dashboard");
+                return;
+            }
+
+            excelData.forEach(row => {
+                const s = parseFloat(row.sales) || parseFloat(row.sales_amount) || 0;
+                totalSales += s;
+
+                const g = row.game || row.game_title || 'Unknown';
+                if (g) salesByGame[g] = (salesByGame[g] || 0) + s;
+                if (row.platform) salesByPlatform[row.platform] = (salesByPlatform[row.platform] || 0) + s;
+                if (row.genre) salesByGenre[row.genre] = (salesByGenre[row.genre] || 0) + s;
+                if (row.month) monthlySales[row.month] = (monthlySales[row.month] || 0) + s;
+            });
+
+            for (const g in salesByGame) {
+                if (salesByGame[g] > maxSales) {
+                    maxSales = salesByGame[g];
+                    topGame = g;
+                }
+            }
+
+            document.getElementById('totalSales').innerText = `₹${totalSales.toLocaleString()}`;
+            document.getElementById('topGame').innerText = topGame;
+
+            initCharts(salesByGame, salesByPlatform, salesByGenre, monthlySales);
+        }
+
+        function initCharts(byGame, byPlatform, byGenre, byMonth) {
+            const createOrUpdate = (id, type, labels, data, label, color) => {
+                if (charts[id]) {
+                    charts[id].data.labels = labels;
+                    charts[id].data.datasets[0].data = data;
+                    charts[id].update();
+                } else {
+                    charts[id] = new Chart(document.getElementById(id), {
+                        type: type,
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: label,
+                                data: data,
+                                backgroundColor: color,
+                                borderColor: Array.isArray(color) ? 'white' : color,
+                                fill: type === 'line'
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+                }
+            };
+
+            createOrUpdate('salesByGameChart', 'bar', Object.keys(byGame), Object.values(byGame), 'Sales in Rupees', '#3498db');
+            createOrUpdate('salesByPlatformChart', 'pie', Object.keys(byPlatform), Object.values(byPlatform), 'Platform Share', ['#e74c3c', '#2ecc71', '#f1c40f', '#9b59b6']);
+            createOrUpdate('salesByGenreChart', 'bar', Object.keys(byGenre), Object.values(byGenre), 'Sales by Genre', '#27ae60');
+            createOrUpdate('monthlySalesChart', 'line', Object.keys(byMonth), Object.values(byMonth), 'Monthly Trend', '#e67e22');
+        }
+
+        async function saveToServer() {
+            try {
+                const response = await fetch('/save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(excelData)
+                });
+                
+                const result = await response.json();
+                if (response.ok) {
+                    alert(`Success! ${excelData.length} rows were saved to video_game_sales_processed.xlsx.`);
+                } else {
+                    alert('Error saving changes: ' + result.error);
+                }
+            } catch (error) {
+                console.error("Error saving data:", error);
+                alert('Could not connect to the server. Please ensure the backend is running.');
+            }
+        }
+
+        function exportToExcel() {
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Sales Data");
+            XLSX.writeFile(workbook, "video_game_sales_updated.xlsx");
+        }
+
+        function scrollToChart(chartId) {
+            const element = document.getElementById(chartId);
+            const target = element.classList.contains('chart-container') || element.classList.contains('table-container') ? element : element.parentElement;
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            target.style.borderColor = '#1abc9c';
+            target.style.boxShadow = '0 0 15px rgba(26, 188, 156, 0.3)';
+            setTimeout(() => {
+                target.style.borderColor = '#e0e0e0';
+                target.style.boxShadow = '0 2px 4px rgba(0,0,0,0.05)';
+            }, 2000);
+        }
+
+        loadInitialData();
+    </script>
+</body>
+</html>
